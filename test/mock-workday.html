@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Senior Data Scientist - Careers</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f2f2f2; }
+    .page { max-width: 900px; margin: 0 auto; background: #fff; padding: 20px 40px 120px; min-height: 100vh; }
+    .steps { display: flex; gap: 24px; color: #666; font-size: 13px; border-bottom: 1px solid #ddd; padding-bottom: 10px; }
+    .steps .on { color: #000; font-weight: 700; }
+    [data-automation-id^="formField"] { margin: 16px 0; }
+    label { display: block; margin-bottom: 4px; }
+    input[type=text], textarea, button[aria-haspopup] { width: 420px; padding: 9px; border: 1px solid #999; border-radius: 4px; background: #fff; text-align: left; font: inherit; }
+    textarea { width: 640px; height: 60px; }
+    [data-automation-id="dateInputWrapper"] input { width: 60px; padding: 8px; }
+    [data-automation-id="activeListContainer"] { position: absolute; background: #fff; border: 1px solid #888; box-shadow: 0 4px 12px rgba(0,0,0,.2); max-height: 220px; overflow: auto; z-index: 10; min-width: 300px; }
+    [role=option] { padding: 6px 10px; cursor: pointer; list-style: none; } [role=option]:hover { background: #e8f0fe; }
+    ul[role=listbox] { margin: 0; padding: 0; }
+    [data-automation-id="selectedItem"] { display: inline-block; background: #e3e3e3; border-radius: 12px; padding: 2px 10px; margin: 2px; }
+    .group { border: 1px solid #ddd; border-radius: 6px; padding: 8px 16px; margin: 10px 0; }
+    .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; padding: 12px; text-align: right; }
+    .nav button { padding: 10px 20px; border-radius: 20px; border: 1px solid #0b5cd5; background: #0b5cd5; color: #fff; font-weight: 700; }
+    .drop { border: 2px dashed #aaa; padding: 20px; width: 400px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h2 data-automation-id="jobPostingHeader">Senior Data Scientist</h2>
+    <div class="steps" id="steps"></div>
+    <div id="app"></div>
+  </div>
+  <div class="nav"><button id="back" type="button">Back</button> <button id="next" type="button" data-automation-id="bottom-navigation-next-button">Save and Continue</button></div>
+  <script>
+    // load fresh copies on every reload (python's http.server lets the browser cache them)
+    const v = Date.now();
+    ['chrome-shim.js', 'mock-workday.js', '../src/shared/normalize.js', '../src/shared/defaults.js', '../src/shared/rules.js',
+     '../src/shared/store.js', '../src/content/dom.js', '../src/content/extract.js', '../src/content/fill.js',
+     '../src/content/engine.js', '../src/content/panel.js', '../src/content/main.js']
+      .forEach(src => document.write(`<script src="${src}?v=${v}"><\/script>`));
+  </script>
+</body>
+</html>

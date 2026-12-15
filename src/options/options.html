@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Recall — profile, answers & settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <aside>
+    <div class="brand"><span class="logo">R</span><div><b>Recall</b><small>local · free · deterministic</small></div></div>
+    <nav>
+      <a href="#profile" class="active">Profile</a>
+      <a href="#answers">Remembered answers <span id="answerCount" class="count"></span></a>
+      <a href="#resume">Resume file</a>
+      <a href="#test">Test a question</a>
+      <a href="#settings">Settings</a>
+      <a href="#backup">Backup</a>
+    </nav>
+    <p class="note">Everything is stored in this browser only (chrome.storage.local). No servers, no AI calls.</p>
+  </aside>
+
+  <main>
+    <section id="profile" class="tab active">
+      <div class="head"><h1>Profile</h1><div class="actions"><span id="profileSaved" class="saved"></span><button id="saveProfile" class="primary">Save profile</button></div></div>
+      <p class="lead">Seeded from your resume. Fields left blank under <i>Screening answers</i> are learned automatically the first time you answer them on a form.</p>
+      <div id="profileForm"></div>
+    </section>
+
+    <section id="answers" class="tab">
+      <div class="head"><h1>Remembered answers</h1><div class="actions"><input id="answerSearch" type="search" placeholder="Search questions or answers"></div></div>
+      <p class="lead">Every answer you type on a form is stored here, keyed by the question. The same (or a very similar) question is answered automatically next time. Edit or delete anything.</p>
+      <div class="add">
+        <input id="newQ" placeholder="Question, e.g. Are you willing to travel?">
+        <input id="newA" placeholder="Answer, e.g. Yes">
+        <button id="addAnswer">Add</button>
+      </div>
+      <table class="grid">
+        <thead><tr><th>Question</th><th>Answer</th><th>Used</th><th>Seen on</th><th></th></tr></thead>
+        <tbody id="answerRows"></tbody>
+      </table>
+      <p id="answersEmpty" class="empty">Nothing remembered yet. Fill in a question on any application and it will show up here.</p>
+    </section>
+
+    <section id="resume" class="tab">
+      <div class="head"><h1>Resume file</h1></div>
+      <p class="lead">Store your resume here and Recall attaches it to resume/CV upload fields (Workday's “Autofill with Resume” step included). Max ~20&nbsp;MB.</p>
+      <div class="card">
+        <div id="resumeInfo" class="muted">No resume stored.</div>
+        <div class="row"><input type="file" id="resumeFile" accept=".pdf,.doc,.docx,.rtf,.txt"><button id="removeResume">Remove</button></div>
+      </div>
+    </section>
+
+    <section id="test" class="tab">
+      <div class="head"><h1>Test a question</h1></div>
+      <p class="lead">Type any form question to see exactly what Recall would answer and why. Same input → same answer, every time.</p>
+      <div class="card">
+        <div class="row">
+          <input id="testQ" placeholder="e.g. What is your expected CTC?" style="flex:3">
+          <select id="testKind" style="flex:1">
+            <option value="text">text box</option><option value="listbox">dropdown</option><option value="radio">radio buttons</option>
+            <option value="checkbox">checkbox</option><option value="textarea">paragraph</option><option value="multiselect">multi-select</option>
+          </select>
+        </div>
+        <div class="row">
+          <input id="testCompany" placeholder="Company on the page (optional), e.g. Fractal">
+          <input id="testOptions" placeholder="Dropdown options, comma separated (optional)">
+        </div>
+        <pre id="testOut" class="out"></pre>
+      </div>
+    </section>
+
+    <section id="settings" class="tab">
+      <div class="head"><h1>Settings</h1><div class="actions"><span id="settingsSaved" class="saved"></span></div></div>
+      <div class="card settings">
+        <label>Auto-fill
+          <select data-s="autoFill">
+            <option value="ats">On known job sites (Workday, Greenhouse, Lever, Ashby…)</option>
+            <option value="all">On every site with an application-like form</option>
+            <option value="off">Off — only when I click Fill</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" data-s="showPanel"> Show the floating panel on application pages</label>
+        <label class="chk"><input type="checkbox" data-s="highlight"> Highlight filled fields (blue = profile, green = remembered, amber = similar, red = needs you)</label>
+        <label class="chk"><input type="checkbox" data-s="learn"> Learn answers I type</label>
+        <label class="chk"><input type="checkbox" data-s="expandSections"> On Workday, click “Add” so every job / degree / language gets a slot</label>
+        <label class="chk"><input type="checkbox" data-s="attachResume"> Attach my stored resume to upload fields</label>
+        <label class="chk"><input type="checkbox" data-s="overwrite"> Overwrite values already on the page</label>
+        <label>Similar-question threshold <span id="thVal"></span>
+          <input type="range" min="0.6" max="0.98" step="0.01" data-s="fuzzyThreshold">
+          <small>Higher = only near-identical wording reuses an answer. Default 0.80.</small>
+        </label>
+        <label>Max skills to add to a skills picker <input type="number" min="0" max="60" data-s="maxSkills"></label>
+        <label>Never run on these sites (one per line, e.g. mail.google.com)
+          <textarea rows="3" data-s="disabledHosts"></textarea>
+        </label>
+      </div>
+    </section>
+
+    <section id="backup" class="tab">
+      <div class="head"><h1>Backup</h1></div>
+      <div class="card">
+        <div class="row">
+          <button id="exportBtn">Export profile + answers (.json)</button>
+          <label class="filebtn">Import .json<input type="file" id="importFile" accept=".json,application/json"></label>
+        </div>
+        <div class="row">
+          <button id="resetProfile" class="danger">Reset profile to resume defaults</button>
+          <button id="clearAnswers" class="danger">Delete all remembered answers</button>
+        </div>
+        <div id="backupMsg" class="muted"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../shared/normalize.js"></script>
+  <script src="../shared/defaults.js"></script>
+  <script src="../shared/rules.js"></script>
+  <script src="../shared/store.js"></script>
+  <script src="../content/engine.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
