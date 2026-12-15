@@ -31,6 +31,7 @@
     last: new Map(),     // field id → last seen value (serialised)
     touched: new Map(),  // field id → { at }
     handled: new Set(),  // field ids auto-fill already tried
+    shared: new Set(),   // memory keys more than one field on this page maps to
     busy: false,
   };
 
@@ -80,18 +81,20 @@
   /** Explain how a field would be answered, without touching the page. */
   E.resolve = function (f) {
     const key = E.keyFor(f);
+    // several questions here read the same to Recall: one remembered answer would land in all of them
+    const shared = !!key && E.shared.has(key);
     const r = R.evaluate(f, S.profile, E.ctx);
     // a few answers are computed from your history and must not be overridden by another company's answer
     if (r && r.rule.overMemory && !isBlank(r.value)) return { value: r.value, source: 'profile', rule: r.rule.id, multi: !!r.rule.multi };
-    const mem = key && S.answers[key];
+    const mem = key && !shared && S.answers[key];
     if (mem && !isBlank(mem.a)) return { value: mem.a, source: 'memory', key, multi: Array.isArray(mem.a) };
     if (r && (r.rule.skip || (r.rule.skipIfBlank && isBlank(r.value)))) return { value: null, source: 'skip', rule: r.rule.id };
     if (r && !isBlank(r.value)) return { value: r.value, source: 'profile', rule: r.rule.id, multi: !!r.rule.multi };
-    if (!sectioned(f) && key) {
+    if (!sectioned(f) && key && !shared) {
       const fz = E.fuzzy(key);
       if (fz) return { value: fz.entry.a, source: 'fuzzy', key: fz.key, score: fz.score, multi: Array.isArray(fz.entry.a) };
     }
-    return { value: null, source: null, rule: r && r.rule.id, key };
+    return { value: null, source: null, rule: r && r.rule.id, key, shared };
   };
 
   // ───────────── highlighting ─────────────
@@ -116,6 +119,9 @@
     const lost = E.fields.filter(f => !f.el.isConnected && E.touched.has(f.id)).map(f => ({ key: E.keyFor(f), last: E.last.get(f.id) }));
     const fields = X.scan();
     E.ctx.hasPhoneCode = fields.some(f => R.isPhoneCodeQuestion(f.question));
+    const perKey = new Map();
+    for (const f of fields) { const k = E.keyFor(f); if (k) perKey.set(k, (perKey.get(k) || 0) + 1); }
+    E.shared = new Set([...perKey].filter(([, n]) => n > 1).map(([k]) => k));
     for (const f of fields) {
       if (E.last.has(f.id)) continue;
       const k = lost.length ? E.keyFor(f) : null;
@@ -203,7 +209,7 @@
     E.results.set(f.id, res);
     if (f.kind === 'file') return fillFile(f, res, auto);
     const r = E.resolve(f);
-    Object.assign(res, { source: r.source, rule: r.rule, score: r.score, key: r.key, wanted: isBlank(r.value) ? '' : fmt(r.value) });
+    Object.assign(res, { source: r.source, rule: r.rule, score: r.score, key: r.key, shared: r.shared, wanted: isBlank(r.value) ? '' : fmt(r.value) });
     if (!F.isEmpty(f) && !S.settings.overwrite) { res.status = 'prefilled'; res.value = fmt(F.read(f)); E.mark(f, null); return; }
     if (r.source === 'skip') { res.status = 'skipped'; return; }
     if (isBlank(r.value)) {
@@ -278,7 +284,7 @@
     if (!S.settings.learn || f.kind === 'file' || isBlank(v)) return null;
     if (f.kind === 'text' && /password/i.test(f.el.type || '')) return null;
     const key = E.keyFor(f);
-    if (!key) return null;
+    if (!key || E.shared.has(key)) return null; // would overwrite the answer to a different question
     const r = R.evaluate(f, S.profile, E.ctx);
     if (r && r.rule.noMemory && !isBlank(r.value)) return null; // computed per company — fix it in the profile instead
     if (r && !isBlank(r.value) && equivalent(r.value, v, f)) {

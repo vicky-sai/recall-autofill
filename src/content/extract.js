@@ -47,6 +47,10 @@
     return '';
   }
 
+  // Instructions and validation messages that sit between a question and its options, never the question itself.
+  const NOT_A_QUESTION = /^(error\b.*|(this (field|question) is )?required\.?|\(?\s*(please\s+)?(click|select|check|tick|choose|mark)\s+(all|any|as many as)\s+(that|which)?\s*(you\s+)?apply\s*\)?[.!:]?|(please\s+)?(select|choose)\s+(one|an option)[.!:]?)$/i;
+  const questionish = t => t.length > 1 && !NOT_A_QUESTION.test(t);
+
   /** Text that sits right before the control (stops if it runs into another control). */
   function precedingText(el) {
     let cur = el;
@@ -55,10 +59,10 @@
       while (sib && hops < 4) {
         if (sib.nodeType === 3) {
           const t = sib.textContent.replace(/\s+/g, ' ').trim();
-          if (t.length > 1) return t;
+          if (questionish(t)) return t;
         } else if (sib.nodeType === 1) {
           if (sib.matches(CONTROL) || sib.querySelector(CONTROL)) return '';
-          if (!sib.matches('script,style,br,hr')) { const t = D.textOf(sib, 300); if (t.length > 1) return t; }
+          if (!sib.matches('script,style,br,hr')) { const t = D.textOf(sib, 300); if (questionish(t)) return t; }
         }
         sib = sib.previousSibling; hops++;
       }
@@ -108,16 +112,43 @@
     return a || document.body;
   }
 
+  /**
+   * True when `box` also holds other questions' controls, i.e. it is a form section
+   * ("Position Specific Questions") rather than this one question. One free-text box
+   * among the options ("Other — please specify") still counts as part of the question.
+   */
+  function holdsOtherQuestions(box, inputs) {
+    const near = commonAncestor(inputs);
+    let extra = 0;
+    for (const c of box.querySelectorAll(CONTROL)) {
+      if (inputs.includes(c) || c.type === 'hidden') continue;
+      if (!near.contains(c) || c.matches('select, button, input[type=radio], input[type=checkbox]') || ++extra > 1) return true;
+    }
+    return false;
+  }
+
+  /** The element holding just this radio / checkbox group: its own fieldset or (radio)group if it has one, else the options' common ancestor. */
+  function groupBox(inputs) {
+    for (let a = inputs[0].parentElement; a && a !== document.body; a = a.parentElement) {
+      if (!inputs.every(i => a.contains(i))) continue;
+      if (holdsOtherQuestions(a, inputs)) break;
+      if (a.matches('fieldset, [role="radiogroup"], [role="group"]')) return a;
+    }
+    return commonAncestor(inputs);
+  }
+
   /** Question for a radio / checkbox group. */
   function groupQuestion(inputs, container) {
     const first = inputs[0];
+    // A legend or group name titles this question only if nothing else lives in that group;
+    // a fieldset wrapping a whole section would otherwise name every question in it.
     const fs = first.closest('fieldset');
-    if (fs && inputs.every(i => fs.contains(i))) {
+    if (fs && inputs.every(i => fs.contains(i)) && !holdsOtherQuestions(fs, inputs)) {
       const lg = fs.querySelector('legend');
       if (lg) { const t = D.textOf(lg); if (t) return t; }
     }
     const rg = first.closest('[role="radiogroup"], [role="group"]');
-    if (rg && inputs.every(i => rg.contains(i))) {
+    if (rg && inputs.every(i => rg.contains(i)) && !holdsOtherQuestions(rg, inputs)) {
       const lb = rg.getAttribute('aria-labelledby');
       const t = (lb && textByIds(lb, rg)) || rg.getAttribute('aria-label');
       if (t) return t;
@@ -135,7 +166,7 @@
     };
     strip(container, c);
     const own = D.textOf(c, 400);
-    if (own && own.length < 300) return own;
+    if (own && own.length < 300 && questionish(own)) return own;
     return precedingText(container) || '';
   }
 
@@ -269,8 +300,7 @@
     for (const inputs of radioGroups.values()) {
       inputs.forEach(i => used.add(i));
       if (!inputs.some(visibleish)) continue;
-      const fs = inputs[0].closest('fieldset, [role="radiogroup"]');
-      const container = fs && inputs.every(i => fs.contains(i)) ? fs : commonAncestor(inputs);
+      const container = groupBox(inputs);
       out.push(make('radio', inputs[0], { inputs, container, rawQuestion: groupQuestion(inputs, container) }));
     }
 
@@ -296,8 +326,7 @@
         }
         out.push(make('checkbox', c, { container: D.labelOf(c) && D.labelOf(c).contains(c) ? D.labelOf(c) : c, rawQuestion: q || rawLabel(c) }));
       } else {
-        const fs = inputs[0].closest('fieldset');
-        const container = fs && inputs.every(i => fs.contains(i)) ? fs : commonAncestor(inputs);
+        const container = groupBox(inputs);
         out.push(make('checkboxes', inputs[0], { inputs, container, rawQuestion: groupQuestion(inputs, container) }));
       }
     }

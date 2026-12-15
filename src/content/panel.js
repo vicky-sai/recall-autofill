@@ -163,7 +163,9 @@
     P.needHead.classList.toggle('hidden', !needs.length);
     P.needList.replaceChildren(...needs.slice(0, 30).map(f => {
       const r = E.results.get(f.id) || {};
-      const why = r.status === 'nomatch' ? `couldn't find "${r.wanted}" in the options` : 'answer once — it will be remembered';
+      const why = r.status === 'nomatch' ? `couldn't find "${r.wanted}" in the options`
+        : r.shared ? "reads the same as another question on this page, so it can't be remembered"
+        : 'answer once — it will be remembered';
       return el('li', { onclick: () => goTo(f) }, f.required ? el('span', { class: 'req' }, '*') : null,
         el('span', { class: 'q' }, f.question || '(unlabelled field)', el('span', { class: 'why' }, why)));
     }));
